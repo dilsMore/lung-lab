@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pulmonary Lymphatics &amp; Nodes | Lung Lab</title>
+  <link rel="stylesheet" href="../css/styles.css" />
+</head>
+<body>
+  <div class="app-container">
+    <div class="sim-header">
+      <div class="brand">
+        <div class="brand-badge">🛡️</div>
+        <div>
+          <h1>Pulmonary Lymphatic Drainage &amp; Node Activation</h1>
+          <p>Interstitial fluid clearance, macrophage particulate uptake &amp; germinal center response</p>
+        </div>
+      </div>
+      <a href="../index.html" class="btn-back">← Back to Lung Lab</a>
+    </div>
+
+    <div class="sim-layout">
+      <div class="sim-canvas-box">
+        <canvas id="sim-canvas" width="720" height="380"></canvas>
+        <div class="sim-readout-grid">
+          <div class="readout-card">
+            <span>Lymph Flow Rate</span>
+            <strong id="out-flow">Normal</strong>
+          </div>
+          <div class="readout-card">
+            <span>Node Reactive Size</span>
+            <strong id="out-node">1.0×</strong>
+          </div>
+          <div class="readout-card">
+            <span>Macrophage Load</span>
+            <strong id="out-mac">Low</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title"><span>Model Parameters</span></div>
+
+        <div class="control-group">
+          <div class="slider-row">
+            <div class="slider-header">
+              <span>Particulate &amp; Aerosol Burden</span>
+              <span id="lbl-acute">0%</span>
+            </div>
+            <input type="range" id="ctrl-acute" min="0" max="100" value="0" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-header">
+              <span>Chronic Tissue Inflammation</span>
+              <span id="lbl-remodel">0%</span>
+            </div>
+            <input type="range" id="ctrl-remodel" min="0" max="100" value="0" />
+          </div>
+        </div>
+
+        <div class="callout-banner">
+          <strong>Immune Surveillance &amp; Clearance:</strong> Pulmonary lymphatics drain excess interstitial fluid and transport antigen-loaded macrophages to mediastinal lymph nodes, triggering reactive node swelling during repeated inhalation injury.
+        </div>
+
+        <div class="integration-box">
+          <strong>🧪 Plug In Your Advanced Model Here:</strong><br />
+          Embed your lymphatic valve pumping mechanics, cytokine network ODEs, or agent-based immune simulation inside <code>simulations/lymph-nodes.html</code>.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const ctrlAcute = document.getElementById("ctrl-acute");
+    const ctrlRemodel = document.getElementById("ctrl-remodel");
+
+    ctrlAcute.value = params.get("acute") || 15;
+    ctrlRemodel.value = params.get("remodel") || 15;
+
+    const canvas = document.getElementById("sim-canvas");
+    const ctx = canvas.getContext("2d");
+    let t = 0;
+
+    function drawLymphModel() {
+      t += 0.035;
+      const acu = Number(ctrlAcute.value);
+      const rem = Number(ctrlRemodel.value);
+
+      document.getElementById("lbl-acute").textContent = `${acu}%`;
+      document.getElementById("lbl-remodel").textContent = `${rem}%`;
+
+      const nodeFactor = (1 + (acu * 0.002 + rem * 0.0045)).toFixed(2);
+      document.getElementById("out-flow").textContent = rem > 55 ? "Congested" : acu > 30 ? "Elevated" : "Normal";
+      document.getElementById("out-node").textContent = `${nodeFactor}×`;
+      document.getElementById("out-mac").textContent = acu + rem > 90 ? "Heavy" : acu + rem > 40 ? "Moderate" : "Low";
+
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Afferent Lymphatic Vessel
+      ctx.fillStyle = "#042f2e";
+      ctx.fillRect(30, 145, 430, 90);
+      ctx.strokeStyle = "#2dd4bf";
+      ctx.lineWidth = 4;
+      ctx.strokeRect(30, 145, 430, 90);
+
+      // One-way Lymphatic Valves
+      const valveOpen = Math.sin(t * 2.5) > -0.2;
+      [150, 290, 410].forEach(vx => {
+        ctx.beginPath();
+        ctx.moveTo(vx, 145);
+        ctx.lineTo(vx + (valveOpen ? 24 : 8), valveOpen ? 176 : 190);
+        ctx.moveTo(vx, 235);
+        ctx.lineTo(vx + (valveOpen ? 24 : 8), valveOpen ? 204 : 190);
+        ctx.strokeStyle = "#5eead4";
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+      });
+
+      // Draining Lymph Node on Right
+      const nx = 565, ny = 190;
+      const rx = 95 * Number(nodeFactor);
+      const ry = 115 * Number(nodeFactor);
+
+      ctx.beginPath();
+      ctx.ellipse(nx, ny, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fillStyle = rem > 45 ? "#b45309" : "#0f766e";
+      ctx.fill();
+      ctx.strokeStyle = "#5eead4";
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      // Germinal Centers inside Node
+      const follicles = [
+        [nx - 25, ny - 42],
+        [nx + 28, ny - 32],
+        [nx - 22, ny + 42],
+        [nx + 26, ny + 34]
+      ];
+      follicles.forEach(([fx, fy]) => {
+        ctx.beginPath();
+        ctx.arc(fx, fy, 16 + rem * 0.12, 0, Math.PI * 2);
+        ctx.fillStyle = rem > 35 ? "#fde047" : "#2dd4bf";
+        ctx.fill();
+      });
+
+      // Macrophages carrying inhaled particulates toward the node
+      const cellCount = 5 + Math.round((acu + rem) / 14);
+      const speed = rem > 60 ? 0.7 : 1.5;
+      for (let i = 0; i < cellCount; i++) {
+        const x = 50 + ((i * 34 + t * 32 * speed) % 410);
+        const y = 165 + ((i * 19) % 52);
+
+        ctx.beginPath();
+        ctx.arc(x, y, 9, 0, Math.PI * 2);
+        ctx.fillStyle = "#fef08a";
+        ctx.fill();
+
+        // Ingested soot/aerosol dots inside macrophage
+        if (acu > 15 || rem > 15) {
+          ctx.beginPath();
+          ctx.arc(x - 2, y - 1, 2.5, 0, Math.PI * 2);
+          ctx.arc(x + 3, y + 2, 2, 0, Math.PI * 2);
+          ctx.fillStyle = "#334155";
+          ctx.fill();
+        }
+      }
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "bold 13px sans-serif";
+      ctx.fillText("Afferent Lymphatic Vessel & One-Way Valves", 34, 128);
+      ctx.fillText("Draining Lymph Node", 500, 56);
+      ctx.fillText("• Yellow Cells: Particulates-Laden Macrophages   • Follicles: Germinal Centers", 34, h - 18);
+
+      requestAnimationFrame(drawLymphModel);
+    }
+
+    drawLymphModel();
+  </script>
+</body>
+</html>

@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Airway Cross-Section Model | Lung Lab</title>
+  <link rel="stylesheet" href="../css/styles.css" />
+</head>
+<body>
+  <div class="app-container">
+    <div class="sim-header">
+      <div class="brand">
+        <div class="brand-badge">🔬</div>
+        <div>
+          <h1>Airway Cross-Section &amp; Bronchial Remodelling</h1>
+          <p>Smooth muscle hypertrophy, goblet cell mucus hypersecretion &amp; mucociliary clearance</p>
+        </div>
+      </div>
+      <a href="../index.html" class="btn-back">← Back to Lung Lab</a>
+    </div>
+
+    <div class="sim-layout">
+      <div class="sim-canvas-box">
+        <canvas id="sim-canvas" width="720" height="380"></canvas>
+        <div class="sim-readout-grid">
+          <div class="readout-card">
+            <span>Lumen Patency</span>
+            <strong id="out-lumen">100%</strong>
+          </div>
+          <div class="readout-card">
+            <span>Airflow Resistance</span>
+            <strong id="out-resist">1.0×</strong>
+          </div>
+          <div class="readout-card">
+            <span>Cilia Beat Frequency</span>
+            <strong id="out-cilia">14 Hz</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title"><span>Model Parameters</span></div>
+
+        <div class="control-group">
+          <div class="slider-row">
+            <div class="slider-header">
+              <span>Chronic Remodelling (Wall Thickening)</span>
+              <span id="lbl-remodel">0%</span>
+            </div>
+            <input type="range" id="ctrl-remodel" min="0" max="100" value="0" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-header">
+              <span>Acute Bronchospasm &amp; Mucus</span>
+              <span id="lbl-acute">0%</span>
+            </div>
+            <input type="range" id="ctrl-acute" min="0" max="100" value="0" />
+          </div>
+        </div>
+
+        <div class="callout-banner">
+          <strong>Poiseuille's Law in Action:</strong> Because airflow resistance scales inversely with the fourth power of airway radius ($R \propto 1/r^4$), even a 30% narrowing of the airway wall causes airflow resistance to jump more than 4-fold!
+        </div>
+
+        <div class="integration-box">
+          <strong>🧪 Plug In Your Advanced Model Here:</strong><br />
+          Replace or extend <code>drawAirwayModel()</code> in <code>simulations/airway.html</code> with your computational fluid dynamics (CFD), WebGL, or ODE solver. Query parameters (<code>?remodel=&amp;acute=</code>) automatically sync from the main game.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const ctrlRemodel = document.getElementById("ctrl-remodel");
+    const ctrlAcute = document.getElementById("ctrl-acute");
+
+    ctrlRemodel.value = params.get("remodel") || 15;
+    ctrlAcute.value = params.get("acute") || 10;
+
+    const canvas = document.getElementById("sim-canvas");
+    const ctx = canvas.getContext("2d");
+    let t = 0;
+
+    function updateReadouts() {
+      const rem = Number(ctrlRemodel.value);
+      const acu = Number(ctrlAcute.value);
+      document.getElementById("lbl-remodel").textContent = `${rem}%`;
+      document.getElementById("lbl-acute").textContent = `${acu}%`;
+
+      const radiusRatio = Math.max(0.32, 1 - (rem * 0.0042 + acu * 0.0026));
+      const patency = Math.round(radiusRatio * radiusRatio * 100);
+      const resistance = (1 / Math.pow(radiusRatio, 4)).toFixed(1);
+      const ciliaHz = Math.max(2, Math.round(14 - (acu * 0.08 + rem * 0.04)));
+
+      document.getElementById("out-lumen").textContent = `${patency}%`;
+      document.getElementById("out-resist").textContent = `${resistance}×`;
+      document.getElementById("out-cilia").textContent = `${ciliaHz} Hz`;
+    }
+
+    function drawAirwayModel() {
+      t += 0.04;
+      updateReadouts();
+
+      const rem = Number(ctrlRemodel.value);
+      const acu = Number(ctrlAcute.value);
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Left side: Transverse Cross-Section
+      const cx = 210, cy = 190;
+      const outerR = 140;
+      const muscleThick = 20 + rem * 0.42 + acu * 0.18;
+      const submucosaThick = 14 + rem * 0.24;
+      const lumenR = Math.max(32, outerR - muscleThick - submucosaThick);
+
+      // Adventitia / Outer ring
+      ctx.beginPath();
+      ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+      ctx.fillStyle = "#fda4af";
+      ctx.fill();
+
+      // Hypertrophic Smooth Muscle Layer
+      ctx.beginPath();
+      ctx.arc(cx, cy, outerR - 8, 0, Math.PI * 2);
+      ctx.fillStyle = rem > 45 ? "#be123c" : "#e11d48";
+      ctx.fill();
+
+      // Submucosal Collagen Deposition
+      ctx.beginPath();
+      ctx.arc(cx, cy, outerR - muscleThick, 0, Math.PI * 2);
+      ctx.fillStyle = "#fbcfe8";
+      ctx.fill();
+
+      // Folded Epithelial Lumen
+      ctx.beginPath();
+      const folds = 12;
+      for (let i = 0; i <= 120; i++) {
+        const a = (i / 120) * Math.PI * 2;
+        const foldAmp = (rem * 0.08 + acu * 0.06) * Math.sin(a * folds);
+        const r = lumenR + foldAmp;
+        const x = cx + Math.cos(a) * r;
+        const y = cy + Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = "#0f172a";
+      ctx.fill();
+
+      // Mucus Layer
+      if (acu > 10 || rem > 15) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, lumenR * 0.86, 0.2, Math.PI - 0.2);
+        ctx.fillStyle = "rgba(163, 230, 53, 0.55)";
+        ctx.fill();
+      }
+
+      // Cilia around Lumen
+      const ciliaCount = 48;
+      const beatSpeed = Math.max(0.4, 3.2 - acu * 0.025);
+      for (let i = 0; i < ciliaCount; i++) {
+        const a = (i / ciliaCount) * Math.PI * 2;
+        const wave = Math.sin(t * beatSpeed + i * 0.5) * (acu > 65 ? 0.03 : 0.22);
+        const x1 = cx + Math.cos(a) * lumenR;
+        const y1 = cy + Math.sin(a) * lumenR;
+        const x2 = cx + Math.cos(a + wave) * (lumenR - 11);
+        const y2 = cy + Math.sin(a + wave) * (lumenR - 11);
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
+      // Right side: Airflow Velocity Profile Graph
+      const gx = 410, gy = 70, gw = 260, gh = 240;
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(gx, gy, gw, gh);
+      ctx.strokeStyle = "#334155";
+      ctx.strokeRect(gx, gy, gw, gh);
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "bold 14px sans-serif";
+      ctx.fillText("Laminar Airflow Velocity Profile", gx + 16, gy + 26);
+
+      const radiusRatio = Math.max(0.32, 1 - (rem * 0.0042 + acu * 0.0026));
+      const pipeHalf = 85 * radiusRatio;
+      const midY = gy + 135;
+
+      // Pipe walls
+      ctx.fillStyle = "#e11d48";
+      ctx.fillRect(gx + 20, midY - pipeHalf - 10, gw - 40, 10);
+      ctx.fillRect(gx + 20, midY + pipeHalf, gw - 40, 10);
+
+      // Velocity arrows
+      const rows = 7;
+      for (let r = -3; r <= 3; r++) {
+        const norm = r / 3.4;
+        const y = midY + norm * pipeHalf;
+        const parabolic = Math.max(0.1, (1 - norm * norm) * radiusRatio);
+        const len = 140 * parabolic;
+        const offset = (t * 45 * parabolic) % 35;
+
+        ctx.beginPath();
+        ctx.moveTo(gx + 35 + offset, y);
+        ctx.lineTo(gx + 35 + offset + len * 0.65, y);
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+
+      // Legend labels
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "12px sans-serif";
+      ctx.fillText("• Outer Red: Smooth Muscle Layer", 45, 358);
+      ctx.fillText("• Yellow: Motile Cilia", 265, 358);
+      ctx.fillText("• Green: Hypersecreted Mucus", 435, 358);
+
+      requestAnimationFrame(drawAirwayModel);
+    }
+
+    drawAirwayModel();
+  </script>
+</body>
+</html>

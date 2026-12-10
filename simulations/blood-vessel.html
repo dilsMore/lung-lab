@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pulmonary Blood Vessel Model | Lung Lab</title>
+  <link rel="stylesheet" href="../css/styles.css" />
+</head>
+<body>
+  <div class="app-container">
+    <div class="sim-header">
+      <div class="brand">
+        <div class="brand-badge">🩸</div>
+        <div>
+          <h1>Pulmonary Arteriole &amp; Endothelial Dynamics</h1>
+          <p>Nicotine-induced vasoconstriction, nitric oxide loss &amp; vascular shear stress</p>
+        </div>
+      </div>
+      <a href="../index.html" class="btn-back">← Back to Lung Lab</a>
+    </div>
+
+    <div class="sim-layout">
+      <div class="sim-canvas-box">
+        <canvas id="sim-canvas" width="720" height="380"></canvas>
+        <div class="sim-readout-grid">
+          <div class="readout-card">
+            <span>Vessel Diameter</span>
+            <strong id="out-diam">100%</strong>
+          </div>
+          <div class="readout-card">
+            <span>Wall Shear Stress</span>
+            <strong id="out-shear">12 dyn/cm²</strong>
+          </div>
+          <div class="readout-card">
+            <span>Nitric Oxide (NO)</span>
+            <strong id="out-no">Normal</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title"><span>Model Parameters</span></div>
+
+        <div class="control-group">
+          <div class="slider-row">
+            <div class="slider-header">
+              <span>Nicotine &amp; Sympathetic Tone</span>
+              <span id="lbl-nic">0%</span>
+            </div>
+            <input type="range" id="ctrl-nic" min="0" max="100" value="0" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-header">
+              <span>Endothelial Oxidative Stress</span>
+              <span id="lbl-remodel">0%</span>
+            </div>
+            <input type="range" id="ctrl-remodel" min="0" max="100" value="0" />
+          </div>
+        </div>
+
+        <div class="callout-banner">
+          <strong>Endothelial Dysfunction:</strong> Nicotine triggers adrenergic vasoconstriction while reactive aldehydes reduce nitric oxide (NO) bioavailability—stiffening pulmonary vessels and increasing cardiac workload.
+        </div>
+
+        <div class="integration-box">
+          <strong>🧪 Plug In Your Advanced Model Here:</strong><br />
+          Connect your hemodynamic solver, endothelial signaling ODEs, or interactive particle simulation inside <code>simulations/blood-vessel.html</code>.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const ctrlNic = document.getElementById("ctrl-nic");
+    const ctrlRemodel = document.getElementById("ctrl-remodel");
+
+    ctrlNic.value = params.get("nic") || 20;
+    ctrlRemodel.value = params.get("remodel") || 10;
+
+    const canvas = document.getElementById("sim-canvas");
+    const ctx = canvas.getContext("2d");
+    let t = 0;
+
+    const rbcs = Array.from({ length: 28 }, (_, i) => ({
+      x: (i * 28) % 720,
+      lane: (i % 5) - 2,
+      phase: i * 0.7
+    }));
+
+    function drawVesselModel() {
+      t += 0.04;
+      const nic = Number(ctrlNic.value);
+      const rem = Number(ctrlRemodel.value);
+
+      document.getElementById("lbl-nic").textContent = `${nic}%`;
+      document.getElementById("lbl-remodel").textContent = `${rem}%`;
+
+      const diamPct = Math.round(100 - (nic * 0.28 + rem * 0.16));
+      const shear = Math.round(12 + nic * 0.26 + rem * 0.18);
+      document.getElementById("out-diam").textContent = `${diamPct}%`;
+      document.getElementById("out-shear").textContent = `${shear} dyn/cm²`;
+      document.getElementById("out-no").textContent = rem > 45 ? "Depleted" : rem > 20 ? "Reduced" : "Normal";
+
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const pulse = Math.sin(t * (3.2 + nic * 0.03)) * Math.max(1.5, 6 - rem * 0.04);
+      const halfHeight = 115 * (diamPct / 100) + pulse;
+      const midY = h / 2;
+      const topY = midY - halfHeight;
+      const botY = midY + halfHeight;
+
+      // Smooth muscle & stiffened adventitia
+      const wallThickness = 24 + rem * 0.22;
+      ctx.fillStyle = rem > 45 ? "#9f1239" : "#e11d48";
+      ctx.fillRect(0, topY - wallThickness, w, wallThickness);
+      ctx.fillRect(0, botY, w, wallThickness);
+
+      // Lumen background
+      ctx.fillStyle = "#3b0714";
+      ctx.fillRect(0, topY, w, botY - topY);
+
+      // Endothelial lining cells
+      for (let x = 0; x < w; x += 36) {
+        ctx.fillStyle = rem > 40 ? "#fbbf24" : "#fda4af";
+        ctx.fillRect(x + 2, topY, 32, 6);
+        ctx.fillRect(x + 2, botY - 6, 32, 6);
+      }
+
+      // Red blood cells & inflammatory leukocytes
+      const flowSpeed = 2.4 + nic * 0.04;
+      rbcs.forEach((cell, idx) => {
+        cell.x = (cell.x + flowSpeed) % (w + 40);
+        const y = midY + cell.lane * (halfHeight * 0.34) + Math.sin(t * 2 + cell.phase) * 4;
+
+        ctx.save();
+        ctx.translate(cell.x - 20, y);
+        if (idx % 9 === 0 && (nic > 30 || rem > 25)) {
+          // Activated leukocyte marginating near endothelium
+          ctx.beginPath();
+          ctx.arc(0, (midY - y) * 0.45, 11, 0, Math.PI * 2);
+          ctx.fillStyle = "#f8fafc";
+          ctx.fill();
+          ctx.strokeStyle = "#38bdf8";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 14, 7.5, Math.sin(t + cell.phase) * 0.15, 0, Math.PI * 2);
+          ctx.fillStyle = "#f43f5e";
+          ctx.fill();
+          ctx.strokeStyle = "#fecdd3";
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+        ctx.restore();
+      });
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "bold 13px sans-serif";
+      ctx.fillText("Endothelial Lining & Smooth Muscle Wall", 20, 28);
+      ctx.fillText("• Red Discs: Erythrocytes   • White Spheres: Marginating Leukocytes", 20, h - 16);
+
+      requestAnimationFrame(drawVesselModel);
+    }
+
+    drawVesselModel();
+  </script>
+</body>
+</html>

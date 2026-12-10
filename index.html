@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lung Lab: Airway Explorer</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-container">
+    <header class="top-bar">
+      <div class="brand">
+        <div class="brand-badge">🫁</div>
+        <div>
+          <h1>Lung Lab: Airway Explorer</h1>
+          <p>Interactive respiratory science &amp; pulmonary remodelling simulator</p>
+        </div>
+      </div>
+
+      <div class="status-pills">
+        <div class="pill">❤️ Heart Rate: <strong id="hr-val">74</strong> BPM</div>
+        <div class="pill">💨 Breaths: <strong id="rr-val">14</strong> /min</div>
+        <div class="pill">🫧 O₂ Sat: <strong id="spo2-val">99%</strong></div>
+        <button class="btn-reset" id="btn-reset" title="Reset simulation">↺ Reset Lab</button>
+      </div>
+    </header>
+
+    <main class="lab-grid">
+      <!-- LEFT PANEL: Exposure Controls & Physiology Meters -->
+      <section class="panel">
+        <div class="panel-title">
+          <span>1. Exposure Controls</span>
+          <span id="puff-counter" style="font-size:0.8rem; color:#4f46e5;">0 Puffs</span>
+        </div>
+
+        <div class="action-buttons">
+          <button class="btn-hit btn-vape" id="btn-vape">
+            <span style="font-size:1.35rem;">💨</span>
+            <span>Hit Vape</span>
+          </button>
+          <button class="btn-hit btn-cig" id="btn-cig">
+            <span style="font-size:1.35rem;">🚬</span>
+            <span>Hit Cigarette</span>
+          </button>
+          <button class="btn-hit btn-air" id="btn-air">
+            <span>🌿 Take Fresh Air Break (Recover)</span>
+          </button>
+        </div>
+
+        <div class="control-group">
+          <h3>⚡ Vape Device Settings</h3>
+
+          <div class="slider-row">
+            <div class="slider-header">
+              <span>Coil Power / Heat</span>
+              <span id="power-label">25 W (Warm)</span>
+            </div>
+            <input type="range" id="vape-power" min="10" max="80" value="25" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-header">
+              <span>Nicotine Strength</span>
+              <span id="nic-label">20 mg/mL</span>
+            </div>
+            <input type="range" id="vape-nic" min="0" max="50" value="20" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-header">
+              <span>Flavour &amp; Additives</span>
+            </div>
+            <select id="vape-flavour" class="flavour-select">
+              <option value="mint">❄️ Icy Menthol (Masks irritation)</option>
+              <option value="berry">🍓 Sweet Berry Esters (Mucus trigger)</option>
+              <option value="custard">🧁 Creamy Diacetyl (Bronchiole scar risk)</option>
+              <option value="unflavoured">💧 Unflavoured Base (PG/VG aerosol)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="panel-title" style="margin-top:4px;">
+          <span>Tissue Response</span>
+        </div>
+        <div class="metrics-bars">
+          <div class="bar-item">
+            <div class="bar-label">
+              <span>Acute Airway Irritation</span>
+              <span id="acute-txt">0%</span>
+            </div>
+            <div class="bar-track"><div class="bar-fill" id="bar-acute" style="background:#f59e0b;"></div></div>
+          </div>
+
+          <div class="bar-item">
+            <div class="bar-label">
+              <span>Airway Wall Remodelling</span>
+              <span id="remodel-txt">0%</span>
+            </div>
+            <div class="bar-track"><div class="bar-fill" id="bar-remodel" style="background:#ef4444;"></div></div>
+          </div>
+
+          <div class="bar-item">
+            <div class="bar-label">
+              <span>Lung Stiffness (Fibrosis)</span>
+              <span id="stiff-txt">0%</span>
+            </div>
+            <div class="bar-track"><div class="bar-fill" id="bar-stiff" style="background:#8b5cf6;"></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CENTER PANEL: Character & Responsive Lungs -->
+      <section class="panel stage-panel">
+        <div class="panel-title" style="width:100%;">
+          <span>2. Real-Time Body &amp; Lungs</span>
+          <span id="lung-state-badge" style="color:#059669; font-size:0.82rem;">Healthy &amp; Elastic</span>
+        </div>
+
+        <div class="character-wrap">
+          <svg id="character-svg" viewBox="0 0 360 390" xmlns="http://www.w3.org/2000/svg">
+            <!-- Soft Aura -->
+            <circle cx="180" cy="210" r="145" fill="#dbeafe" opacity="0.45" />
+
+            <!-- Shoulders & Torso -->
+            <path d="M75 370 C75 265, 110 230, 180 230 C250 230, 285 265, 285 370 Z" fill="#60a5fa" stroke="#2563eb" stroke-width="4" />
+            <!-- Shirt Collar -->
+            <path d="M145 232 L180 262 L215 232" fill="none" stroke="#1d4ed8" stroke-width="4" stroke-linecap="round" />
+
+            <!-- Neck -->
+            <rect x="158" y="192" width="44" height="46" rx="14" fill="#fed7aa" stroke="#ea580c" stroke-width="3" />
+
+            <!-- Head -->
+            <circle cx="180" cy="132" r="68" fill="#ffedd5" stroke="#ea580c" stroke-width="3.5" />
+            <!-- Hair -->
+            <path d="M112 126 C112 72, 248 72, 248 126 C240 94, 210 86, 180 86 C150 86, 120 94, 112 126 Z" fill="#334155" />
+
+            <!-- Eyes -->
+            <g id="face-eyes">
+              <circle cx="155" cy="128" r="7" fill="#1e293b" />
+              <circle cx="205" cy="128" r="7" fill="#1e293b" />
+              <circle cx="157" cy="126" r="2.2" fill="#ffffff" />
+              <circle cx="207" cy="126" r="2.2" fill="#ffffff" />
+            </g>
+
+            <!-- Eyebrows -->
+            <path id="brow-left" d="M142 114 Q155 109 167 115" fill="none" stroke="#334155" stroke-width="3.5" stroke-linecap="round" />
+            <path id="brow-right" d="M193 115 Q205 109 218 114" fill="none" stroke="#334155" stroke-width="3.5" stroke-linecap="round" />
+
+            <!-- Mouth -->
+            <path id="face-mouth" d="M162 156 Q180 172 198 156" fill="none" stroke="#9a3412" stroke-width="4" stroke-linecap="round" />
+
+            <!-- Sweat Drops (hidden when healthy) -->
+            <g id="sweat-drops" opacity="0">
+              <path d="M235 106 C235 106, 242 118, 235 123 C228 118, 235 106, 235 106 Z" fill="#38bdf8" />
+              <path d="M122 115 C122 115, 128 126, 122 130 C116 126, 122 115, 122 115 Z" fill="#38bdf8" />
+            </g>
+
+            <!-- Chest Window Cutout -->
+            <rect x="106" y="248" width="148" height="114" rx="26" fill="#0f172a" stroke="#93c5fd" stroke-width="3.5" />
+
+            <!-- Trachea -->
+            <rect x="172" y="218" width="16" height="48" rx="6" fill="#fda4af" stroke="#e11d48" stroke-width="2" />
+
+            <!-- Animated Lung Group -->
+            <g id="lungs-group" transform="translate(180, 304)">
+              <!-- Left Lung -->
+              <path id="lung-left" d="M-8 -36 C-34 -36, -56 -10, -54 26 C-52 44, -32 48, -10 42 C-6 40, -6 -28, -8 -36 Z"
+                    fill="#fb7185" stroke="#e11d48" stroke-width="3" />
+              <!-- Right Lung -->
+              <path id="lung-right" d="M8 -36 C34 -36, 56 -10, 54 26 C52 44, 32 48, 10 42 C6 40, 6 -28, 8 -36 Z"
+                    fill="#fb7185" stroke="#e11d48" stroke-width="3" />
+
+              <!-- Bronchial Tree inside Lungs -->
+              <path id="bronchi-paths" d="M0 -42 L0 -20 M0 -22 L-24 -6 M-24 -6 L-36 12 M-24 -6 L-18 18 M0 -22 L24 -6 M24 -6 L36 12 M24 -6 L18 18"
+                    fill="none" stroke="#ffe4e6" stroke-width="4" stroke-linecap="round" />
+
+              <!-- Scar/Stiffness Mesh Overlay -->
+              <g id="scar-overlay" opacity="0">
+                <path d="M-40 -8 L-16 12 M-44 14 L-14 28 M40 -8 L16 12 M44 14 L14 28" stroke="#cbd5e1" stroke-width="2.2" stroke-dasharray="4 3" />
+              </g>
+            </g>
+
+            <!-- Beating Heart Icon in Chest Corner -->
+            <g id="heart-icon" transform="translate(180, 314)">
+              <path d="M0 8 C-10 -2, -16 6, 0 18 C16 6, 10 -2, 0 8 Z" fill="#ef4444" stroke="#ffffff" stroke-width="1.5" />
+            </g>
+
+            <!-- Exhaled Aerosol / Smoke Cloud -->
+            <g id="vapor-cloud" opacity="0">
+              <circle cx="215" cy="160" r="14" fill="#e2e8f0" />
+              <circle cx="236" cy="154" r="20" fill="#cbd5e1" />
+              <circle cx="258" cy="162" r="16" fill="#e2e8f0" />
+            </g>
+          </svg>
+        </div>
+
+        <div class="callout-banner" id="callout-text">
+          👋 Ready! Click <strong>Hit Vape</strong> or <strong>Hit Cigarette</strong> to see acute airway reactions, or click any microscope window on the right to launch the advanced scientific simulation!
+        </div>
+      </section>
+
+      <!-- RIGHT PANEL: Clickable Microscope Windows -->
+      <section class="panel">
+        <div class="panel-title">
+          <span>3. Microscope Scopes</span>
+          <span style="font-size:0.75rem; color:#2563eb;">Click to open model ↗</span>
+        </div>
+
+        <div class="scopes-list">
+          <!-- Scope 1: Airway Cross-Section -->
+          <a href="simulations/airway.html" class="scope-card clickable" id="link-airway">
+            <div class="scope-header">
+              <span class="scope-title">🔬 Airway Cross-Section</span>
+              <span class="scope-link-badge">Open Model →</span>
+            </div>
+            <div class="scope-canvas-row">
+              <canvas id="canvas-airway" width="140" height="100"></canvas>
+              <p class="scope-desc" id="desc-airway">Open lumen, active cilia sweeping cleanly, thin smooth muscle.</p>
+            </div>
+          </a>
+
+          <!-- Scope 2: Blood Vessel -->
+          <a href="simulations/blood-vessel.html" class="scope-card clickable" id="link-vessel">
+            <div class="scope-header">
+              <span class="scope-title">🩸 Blood Vessel</span>
+              <span class="scope-link-badge">Open Model →</span>
+            </div>
+            <div class="scope-canvas-row">
+              <canvas id="canvas-vessel" width="140" height="100"></canvas>
+              <p class="scope-desc" id="desc-vessel">Relaxed endothelium, steady red blood cell flow, normal pressure.</p>
+            </div>
+          </a>
+
+          <!-- Scope 3: Lymphatic Vessel & Nodes -->
+          <a href="simulations/lymph-nodes.html" class="scope-card clickable" id="link-lymph">
+            <div class="scope-header">
+              <span class="scope-title">🛡️ Lymphatic &amp; Nodes</span>
+              <span class="scope-link-badge">Open Model →</span>
+            </div>
+            <div class="scope-canvas-row">
+              <canvas id="canvas-lymph" width="140" height="100"></canvas>
+              <p class="scope-desc" id="desc-lymph">Clear interstitial drainage; resident immune cells patrolling calmly.</p>
+            </div>
+          </a>
+
+          <!-- Scope 4: Alveoli & Gas Exchange -->
+          <div class="scope-card" style="opacity:0.95;">
+            <div class="scope-header">
+              <span class="scope-title">🫧 Alveoli &amp; Stiffness</span>
+              <span style="font-size:0.72rem; color:#64748b; font-weight:700;">Live Monitor</span>
+            </div>
+            <div class="scope-canvas-row">
+              <canvas id="canvas-alveoli" width="140" height="100"></canvas>
+              <p class="scope-desc" id="desc-alveoli">Elastic air sacs expanding easily for fast oxygen transfer.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="js/main.js"></script>
+</body>
+</html>
