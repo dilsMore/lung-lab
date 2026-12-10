@@ -22,11 +22,5 @@ lung-lab/
 └── README.md
 ```
 
-## Hosting on GitHub Pages
-1. Create a new repository on GitHub (e.g., `lung-lab`) and push all files in this folder to the `main` branch.
-2. Open your repository on GitHub and go to **Settings → Pages**.
-3. Under **Build and deployment**, select **Deploy from a branch**, choose `main` and `/ (root)`, and click **Save**.
-4. Your site will be live at `https://<your-username>.github.io/lung-lab/`.
-
 ## Plugging In Your Custom Scientific Models
 Each file inside `simulations/` is self-contained and reads query parameters passed automatically from `index.html` (`?remodel=&acute=&stiff=&nic=`). Replace or extend the `<canvas>` drawing loop in `simulations/airway.html`, `simulations/blood-vessel.html`, or `simulations/lymph-nodes.html` with your own solver or visualization.
